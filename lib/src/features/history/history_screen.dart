@@ -56,6 +56,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final activities =
         ref.watch(activitiesByIdProvider).value ?? const <String, Activity>{};
     final filter = ref.watch(historyActivityFilterProvider);
+    final searching = ref.watch(historyQueryProvider).trim().isNotEmpty;
 
     // The shortcut itself is global and lives in the shell (SPEC §10.5); this
     // is the half that knows where the cursor goes.
@@ -117,6 +118,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         activity:
                                             activities[activity.activityId],
                                         onDelete: _delete,
+                                        // A search is looking for entries, so show them.
+                                        expanded: searching,
                                       ),
                                   ],
                                 ),
@@ -234,9 +237,11 @@ class _ActivityGroup extends ConsumerWidget {
     required this.total,
     required this.activity,
     required this.onDelete,
+    required this.expanded,
     super.key,
   });
 
+  final bool expanded;
   final ActivityTotal total;
   final Activity? activity;
   final void Function(TimeEntry) onDelete;
@@ -248,7 +253,7 @@ class _ActivityGroup extends ConsumerWidget {
       Theme.of(context).brightness,
     );
     return ExpansionTile(
-      initiallyExpanded: true,
+      initiallyExpanded: expanded,
       maintainState: false,
       shape: const Border(),
       collapsedShape: const Border(),
