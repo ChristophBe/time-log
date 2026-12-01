@@ -88,6 +88,8 @@ const List<String> csvColumns = <String>[
   'end_utc',
   'duration_minutes',
   'tz',
+  'day_start_local',
+  'day_end_local',
 ];
 
 /// The entries in `[fromUtc, toUtc)`, as a spreadsheet can read them.
@@ -115,6 +117,12 @@ const List<String> csvColumns = <String>[
 ///
 /// [project] narrows the file to one project's entries (SPEC §8.6); the
 /// count and total then describe only the rows that were kept.
+///
+/// **Every row carries its day's bounds.** `day_start_local` is the start of the
+/// day's first slice and `day_end_local` the end of its last, whatever the
+/// project filter says: they describe the working day, not the filtered rows.
+/// A day belongs to the local date its slice starts on, and its end is empty
+/// while the last slice is still running.
 CsvExport buildCsv({
   required Iterable<TimeEntry> entries,
   required Map<String, Activity> activities,
@@ -130,6 +138,20 @@ CsvExport buildCsv({
   final ordered = entries.toList()
     ..sort((a, b) => a.startUtc.compareTo(b.startUtc));
 
+  // The day's bounds are taken over every entry, so a project filter does not
+  // shrink them.
+  final days = <String, _DayBounds>{};
+  for (final entry in ordered) {
+    final span = clipToWindow(entry, from: fromUtc, to: toUtc, now: now);
+    if (span == null) continue;
+    final open = entry.isRunning && span.end == entry.endOr(now);
+    final day = days.putIfAbsent(
+      _dateStamp(span.start.toLocal()),
+      _DayBounds.new,
+    );
+    day.add(span.start, span.end, open: open);
+  }
+
   for (final entry in ordered) {
     if (!project.matches(entry)) continue;
     final activity = activities[entry.activityId];
@@ -143,6 +165,8 @@ CsvExport buildCsv({
     // though the slice has an end: that end is "now", not the entry's.
     final open = entry.isRunning && span.end == entry.endOr(now);
 
+    final day = days[_dateStamp(span.start.toLocal())]!;
+
     rows.add(
       _row(<String>[
         entry.id,
@@ -155,6 +179,8 @@ CsvExport buildCsv({
         open ? '' : span.end.toUtc().toIso8601String(),
         '$minutes',
         entry.tzName,
+        _localStamp(day.start!),
+        day.endOpen ? '' : _localStamp(day.end!),
       ]),
     );
   }
@@ -202,6 +228,23 @@ String _slug(String name) => name
     .toLowerCase()
     .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '-')
     .replaceAll(RegExp(r'^-+|-+$'), '');
+
+/// The earliest start and latest end of one local day's slices.
+class _DayBounds {
+  DateTime? start;
+  DateTime? end;
+  bool endOpen = false;
+
+  void add(DateTime sliceStart, DateTime sliceEnd, {required bool open}) {
+    if (start == null || sliceStart.isBefore(start!)) start = sliceStart;
+    if (end == null || sliceEnd.isAfter(end!)) {
+      end = sliceEnd;
+      endOpen = open;
+    } else if (sliceEnd == end) {
+      endOpen = endOpen || open;
+    }
+  }
+}
 
 String _row(List<String> fields) => '${fields.map(_escape).join(',')}\r\n';
 

@@ -420,5 +420,79 @@ void main() {
         'time-log-no-project-2026-03-01_2026-03-31.csv',
       );
     });
+
+    group('the day bounds', () {
+      String two(int v) => v.toString().padLeft(2, '0');
+      String stamp(DateTime utc) {
+        final l = utc.toLocal();
+        return '${l.year}-${two(l.month)}-${two(l.day)} '
+            '${two(l.hour)}:${two(l.minute)}';
+      }
+
+      test('every row carries the first start and the last end', () {
+        final rows = rowsOf(filtered(const AllProjects()));
+
+        for (final row in rows) {
+          expect(
+            column(row, 'day_start_local'),
+            stamp(DateTime.utc(2026, 3, 10, 9)),
+          );
+          expect(
+            column(row, 'day_end_local'),
+            stamp(DateTime.utc(2026, 3, 10, 10, 30)),
+          );
+        }
+      });
+
+      test('a project filter does not shrink them', () {
+        final rows = rowsOf(filtered(const OnlyProject('p1')));
+
+        expect(rows, hasLength(1));
+        expect(
+          column(rows.single, 'day_end_local'),
+          stamp(DateTime.utc(2026, 3, 10, 10, 30)),
+          reason: 'the email entry is in another project but ends the day',
+        );
+      });
+
+      test('the end is empty while the last entry is running', () {
+        final csv = buildCsv(
+          entries: <TimeEntry>[
+            ...day,
+            entry(id: 'live', start: DateTime.utc(2026, 3, 10, 11)),
+          ],
+          activities: filed,
+          fromUtc: from,
+          toUtc: to,
+          now: now,
+        );
+
+        for (final row in rowsOf(csv)) {
+          expect(column(row, 'day_end_local'), isEmpty);
+          expect(
+            column(row, 'day_start_local'),
+            stamp(DateTime.utc(2026, 3, 10, 9)),
+          );
+        }
+      });
+
+      test('the range clips them like the rows', () {
+        final csv = buildCsv(
+          entries: <TimeEntry>[
+            entry(
+              id: 'late',
+              start: DateTime.utc(2026, 3, 9, 22),
+              end: DateTime.utc(2026, 3, 10, 1),
+            ),
+          ],
+          activities: filed,
+          fromUtc: from,
+          toUtc: to,
+          now: now,
+        );
+
+        expect(column(rowsOf(csv).single, 'day_start_local'), stamp(from));
+      });
+    });
   });
 }

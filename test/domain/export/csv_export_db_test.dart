@@ -172,6 +172,11 @@ void main() {
     );
     final row = csv.text.split('\r\n')[1];
     expect(csv.total, const Duration(minutes: 40));
-    expect(row.endsWith(',,40,Europe/Berlin'), isTrue, reason: 'empty end_utc');
+    expect(
+      row.contains(',,40,Europe/Berlin,'),
+      isTrue,
+      reason: 'empty end_utc',
+    );
+    expect(row.endsWith(','), isTrue, reason: 'empty day_end_local');
   });
 }
