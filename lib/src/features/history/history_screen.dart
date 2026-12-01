@@ -10,7 +10,8 @@ import '../../data/repositories/settings_repository.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/app_settings.dart';
 import '../../domain/models/time_entry.dart';
-import '../../domain/timeline/day_totals.dart';
+import '../../domain/models/project.dart';
+import '../../domain/timeline/project_totals.dart';
 import '../../domain/timeline_writer.dart';
 import '../entry/entry_sheet.dart';
 import '../today/action_feedback.dart';
@@ -45,7 +46,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final days = ref.watch(historyDaysProvider);
+    final groups = ref.watch(historyProjectGroupsProvider);
+    final projects =
+        ref.watch(projectsByIdProvider).value ?? const <String, Project>{};
+    final grandTotal = groups.fold<Duration>(
+      Duration.zero,
+      (sum, g) => sum + g.total,
+    );
     final activities =
         ref.watch(activitiesByIdProvider).value ?? const <String, Activity>{};
     final filter = ref.watch(historyActivityFilterProvider);
@@ -62,6 +69,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         body: SafeArea(
           child: Column(
             children: <Widget>[
+              const _PeriodBar(),
               _SearchBar(
                 controller: _search,
                 focusNode: _searchFocus,
@@ -75,49 +83,45 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   onSelected: (id) =>
                       ref.read(historyActivityFilterProvider.notifier).set(id),
                 ),
+              if (groups.isNotEmpty) _GrandTotal(total: grandTotal),
               Expanded(
-                child: days.isEmpty
+                child: groups.isEmpty
                     ? const _NothingFound()
                     : CustomScrollView(
                         slivers: <Widget>[
-                          for (final day in days)
+                          for (final group in groups)
                             SliverMainAxisGroup(
                               slivers: <Widget>[
                                 SliverPersistentHeader(
                                   pinned: true,
-                                  delegate: _DayHeaderDelegate(
-                                    day: day,
-                                    now: ref.watch(appClockProvider).nowUtc(),
+                                  delegate: _TotalHeaderDelegate(
+                                    key: 'project-header-${group.projectId}',
+                                    title: group.projectId == null
+                                        ? 'No project'
+                                        : projects[group.projectId]?.name ??
+                                              'Project',
+                                    total: group.total,
                                     context: context,
                                   ),
                                 ),
-                                SliverList.builder(
-                                  itemCount: day.entries.length,
-                                  itemBuilder: (context, index) {
-                                    final entry = day.entries[index];
-                                    return _HistoryRow(
-                                      key: ValueKey<String>('row-${entry.id}'),
-                                      entry: entry,
-                                      activity: activities[entry.activityId],
-                                      onDelete: () => _delete(entry),
-                                    );
-                                  },
+                                SliverList.list(
+                                  children: <Widget>[
+                                    for (final activity in group.activities)
+                                      _ActivityGroup(
+                                        key: ValueKey<String>(
+                                          'activity-group-'
+                                          '${group.projectId}-'
+                                          '${activity.activityId}',
+                                        ),
+                                        total: activity,
+                                        activity:
+                                            activities[activity.activityId],
+                                        onDelete: _delete,
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.all(Insets.lg),
-                              child: Center(
-                                child: OutlinedButton(
-                                  onPressed: () => ref
-                                      .read(historyMonthsProvider.notifier)
-                                      .loadEarlier(),
-                                  child: const Text('Load earlier months'),
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
               ),
@@ -125,6 +129,153 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Day/Week/Month with arrows to step back through earlier periods.
+class _PeriodBar extends ConsumerWidget {
+  const _PeriodBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final period = ref.watch(historyPeriodUnitProvider);
+    final offset = ref.watch(historyPeriodOffsetProvider);
+    final range = ref.watch(historyRangeProvider);
+    final format = period == HistoryPeriod.month
+        ? DateFormat.yMMMM()
+        : DateFormat.MMMd();
+    final label = switch (period) {
+      HistoryPeriod.day => DateFormat.yMMMEd().format(range.firstDay),
+      HistoryPeriod.week =>
+        '${format.format(range.firstDay)} – '
+            '${format.format(range.lastDay)}',
+      HistoryPeriod.month => format.format(range.firstDay),
+    };
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Insets.lg, Insets.md, Insets.lg, 0),
+      child: Column(
+        children: <Widget>[
+          SegmentedButton<HistoryPeriod>(
+            key: const Key('history-period'),
+            showSelectedIcon: false,
+            segments: const <ButtonSegment<HistoryPeriod>>[
+              ButtonSegment(value: HistoryPeriod.day, label: Text('Day')),
+              ButtonSegment(value: HistoryPeriod.week, label: Text('Week')),
+              ButtonSegment(value: HistoryPeriod.month, label: Text('Month')),
+            ],
+            selected: <HistoryPeriod>{period},
+            onSelectionChanged: (selection) {
+              ref.read(historyPeriodUnitProvider.notifier).set(selection.first);
+              ref.read(historyPeriodOffsetProvider.notifier).reset();
+            },
+          ),
+          Row(
+            children: <Widget>[
+              IconButton(
+                tooltip: 'Earlier',
+                icon: const Icon(Icons.chevron_left_rounded),
+                onPressed: () =>
+                    ref.read(historyPeriodOffsetProvider.notifier).earlier(),
+              ),
+              Expanded(
+                child: Text(
+                  label,
+                  key: const Key('history-range-label'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Later',
+                icon: const Icon(Icons.chevron_right_rounded),
+                onPressed: offset == 0
+                    ? null
+                    : () => ref
+                          .read(historyPeriodOffsetProvider.notifier)
+                          .later(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GrandTotal extends StatelessWidget {
+  const _GrandTotal({required this.total});
+
+  final Duration total;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Insets.lg),
+    child: Row(
+      children: <Widget>[
+        Expanded(
+          child: Text('Total', style: Theme.of(context).textTheme.titleSmall),
+        ),
+        Text(
+          formatDuration(total),
+          key: const Key('history-grand-total'),
+          style: AppType.numeric(Theme.of(context).textTheme.titleSmall),
+          semanticsLabel: 'Total ${formatDurationVerbose(total)}',
+        ),
+      ],
+    ),
+  );
+}
+
+/// One activity inside a project: its sum, expanding to the entries.
+class _ActivityGroup extends ConsumerWidget {
+  const _ActivityGroup({
+    required this.total,
+    required this.activity,
+    required this.onDelete,
+    super.key,
+  });
+
+  final ActivityTotal total;
+  final Activity? activity;
+  final void Function(TimeEntry) onDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = ActivityPalette.forSeed(
+      activity?.colorSeed ?? 0,
+      Theme.of(context).brightness,
+    );
+    return ExpansionTile(
+      initiallyExpanded: true,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: Insets.lg),
+      leading: Container(
+        width: Metrics.colorDot,
+        height: Metrics.colorDot,
+        decoration: BoxDecoration(color: colors.edge, shape: BoxShape.circle),
+      ),
+      title: Text(
+        activity?.name ?? 'Activity',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Text(
+        formatDuration(total.total),
+        style: AppType.numeric(Theme.of(context).textTheme.labelLarge),
+        semanticsLabel: formatDurationVerbose(total.total),
+      ),
+      children: <Widget>[
+        for (final entry in total.entries)
+          _HistoryRow(
+            key: ValueKey<String>('row-${entry.id}'),
+            entry: entry,
+            activity: activity,
+            onDelete: () => onDelete(entry),
+          ),
+      ],
     );
   }
 }
@@ -214,16 +365,18 @@ class _ActivityFilter extends StatelessWidget {
   );
 }
 
-/// A day's date and what it came to, pinned while its entries scroll past.
-class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _DayHeaderDelegate({
-    required this.day,
-    required this.now,
+/// A project's name and what it came to, pinned while its activities scroll.
+class _TotalHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _TotalHeaderDelegate({
+    required this.key,
+    required this.title,
+    required this.total,
     required BuildContext context,
   }) : _extent = MediaQuery.textScalerOf(context).scale(40);
 
-  final HistoryDay day;
-  final DateTime now;
+  final String key;
+  final String title;
+  final Duration total;
   final double _extent;
 
   @override
@@ -234,15 +387,10 @@ class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    final totals = computeDayTotals(
-      entries: day.entries,
-      window: day.window,
-      now: now,
-    );
-    final date = DateTime(day.window.year, day.window.month, day.window.day);
     final scheme = Theme.of(context).colorScheme;
 
     return Container(
+      key: Key(key),
       color: scheme.surface,
       padding: const EdgeInsets.symmetric(horizontal: Insets.lg),
       alignment: Alignment.centerLeft,
@@ -250,17 +398,17 @@ class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
         children: <Widget>[
           Expanded(
             child: Text(
-              DateFormat.yMMMEd().format(date),
+              title,
               style: Theme.of(context).textTheme.titleSmall,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           Text(
-            formatDuration(totals.tracked),
+            formatDuration(total),
             style: AppType.numeric(Theme.of(context).textTheme.labelMedium)
                 ?.copyWith(color: scheme.onSurfaceVariant),
-            semanticsLabel: 'Tracked ${formatDurationVerbose(totals.tracked)}',
+            semanticsLabel: 'Tracked ${formatDurationVerbose(total)}',
           ),
         ],
       ),
@@ -268,8 +416,11 @@ class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(_DayHeaderDelegate old) =>
-      old.day != day || old.now != now || old._extent != _extent;
+  bool shouldRebuild(_TotalHeaderDelegate old) =>
+      old.key != key ||
+      old.title != title ||
+      old.total != total ||
+      old._extent != _extent;
 }
 
 /// One entry: what it was, when, how long, and how to pick it back up.
@@ -326,6 +477,7 @@ class _HistoryRow extends ConsumerWidget {
         ),
         subtitle: Text(
           <String>[
+            DateFormat.MMMd().format(start),
             '${formatTimeOfDay(start, use24h: use24h)} – '
                 '${end == null ? 'now' : formatTimeOfDay(end, use24h: use24h)}',
             formatDuration(entry.durationAt(now)),

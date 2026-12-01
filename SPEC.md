@@ -699,9 +699,13 @@ Opened by tapping any block or history row. Contents, in order:
 
 ### 8.5 History
 
-Reverse-chronological list grouped by day with sticky day headers and per-day totals; each row shows
-colour, name, range, duration, and **Resume**. Search by activity name and note text. Filter by
-activity. Lazy-loads by month. Swipe a row to delete (with undo); long-press for the context menu.
+Entries of a selectable period (**Day / Week / Month**, stepped back and forth with arrows; weeks
+start on Monday) grouped by **project**, then by **activity**. Each project has a sticky header with
+its sum, each activity an expandable group with its sum, and the period's grand total sits above
+the list. Entries without a project form a "No project" group, always last; groups are ordered
+longest first. Sums are clipped to the period like the day totals (§5.3). Each row shows the date,
+range, duration and note, and **Resume**. Search by activity name and note text. Filter by
+activity. Swipe a row to delete (with undo); long-press for the context menu.
 
 ### 8.6 Settings
 

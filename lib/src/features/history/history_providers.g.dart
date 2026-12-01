@@ -8,47 +8,85 @@ part of 'history_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// How many months of history are loaded, counting the current one (SPEC §8.5).
-///
-/// Paging by month rather than by row: a month is the unit people think in, it
-/// is bounded (a few hundred entries at most), and the range query it needs
-/// already exists and is already tested. Searching and filtering then happen in
-/// Dart over what is loaded, which is why there is no second SQL query here.
 
-@ProviderFor(HistoryMonths)
-final historyMonthsProvider = HistoryMonthsProvider._();
+@ProviderFor(HistoryPeriodUnit)
+final historyPeriodUnitProvider = HistoryPeriodUnitProvider._();
 
-/// How many months of history are loaded, counting the current one (SPEC §8.5).
-///
-/// Paging by month rather than by row: a month is the unit people think in, it
-/// is bounded (a few hundred entries at most), and the range query it needs
-/// already exists and is already tested. Searching and filtering then happen in
-/// Dart over what is loaded, which is why there is no second SQL query here.
-final class HistoryMonthsProvider
-    extends $NotifierProvider<HistoryMonths, int> {
-  /// How many months of history are loaded, counting the current one (SPEC §8.5).
-  ///
-  /// Paging by month rather than by row: a month is the unit people think in, it
-  /// is bounded (a few hundred entries at most), and the range query it needs
-  /// already exists and is already tested. Searching and filtering then happen in
-  /// Dart over what is loaded, which is why there is no second SQL query here.
-  HistoryMonthsProvider._()
+final class HistoryPeriodUnitProvider
+    extends $NotifierProvider<HistoryPeriodUnit, HistoryPeriod> {
+  HistoryPeriodUnitProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'historyMonthsProvider',
+        name: r'historyPeriodUnitProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$historyMonthsHash();
+  String debugGetCreateSourceHash() => _$historyPeriodUnitHash();
 
   @$internal
   @override
-  HistoryMonths create() => HistoryMonths();
+  HistoryPeriodUnit create() => HistoryPeriodUnit();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(HistoryPeriod value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<HistoryPeriod>(value),
+    );
+  }
+}
+
+String _$historyPeriodUnitHash() => r'3d37cd50f0247ed100e8dbf4e2ae797af1b7239a';
+
+abstract class _$HistoryPeriodUnit extends $Notifier<HistoryPeriod> {
+  HistoryPeriod build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<HistoryPeriod, HistoryPeriod>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<HistoryPeriod, HistoryPeriod>,
+              HistoryPeriod,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// How many periods back from the current one is shown; 0 is the current one.
+
+@ProviderFor(HistoryPeriodOffset)
+final historyPeriodOffsetProvider = HistoryPeriodOffsetProvider._();
+
+/// How many periods back from the current one is shown; 0 is the current one.
+final class HistoryPeriodOffsetProvider
+    extends $NotifierProvider<HistoryPeriodOffset, int> {
+  /// How many periods back from the current one is shown; 0 is the current one.
+  HistoryPeriodOffsetProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'historyPeriodOffsetProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$historyPeriodOffsetHash();
+
+  @$internal
+  @override
+  HistoryPeriodOffset create() => HistoryPeriodOffset();
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(int value) {
@@ -59,16 +97,12 @@ final class HistoryMonthsProvider
   }
 }
 
-String _$historyMonthsHash() => r'1da0dd3cb62cc4c6fbcc4550d32ebb174c9afbdf';
+String _$historyPeriodOffsetHash() =>
+    r'459f257267c05c45a73c3e712ab8dc2e024afa0d';
 
-/// How many months of history are loaded, counting the current one (SPEC §8.5).
-///
-/// Paging by month rather than by row: a month is the unit people think in, it
-/// is bounded (a few hundred entries at most), and the range query it needs
-/// already exists and is already tested. Searching and filtering then happen in
-/// Dart over what is loaded, which is why there is no second SQL query here.
+/// How many periods back from the current one is shown; 0 is the current one.
 
-abstract class _$HistoryMonths extends $Notifier<int> {
+abstract class _$HistoryPeriodOffset extends $Notifier<int> {
   int build();
   @$mustCallSuper
   @override
@@ -278,59 +312,58 @@ abstract class _$HistoryActivityFilter extends $Notifier<String?> {
   }
 }
 
-/// The window the loaded months cover, oldest instant first.
+/// The selected period as local calendar days; weeks start on Monday.
 
-@ProviderFor(historyWindowStart)
-final historyWindowStartProvider = HistoryWindowStartProvider._();
+@ProviderFor(historyRange)
+final historyRangeProvider = HistoryRangeProvider._();
 
-/// The window the loaded months cover, oldest instant first.
+/// The selected period as local calendar days; weeks start on Monday.
 
-final class HistoryWindowStartProvider
-    extends $FunctionalProvider<DayWindow, DayWindow, DayWindow>
-    with $Provider<DayWindow> {
-  /// The window the loaded months cover, oldest instant first.
-  HistoryWindowStartProvider._()
+final class HistoryRangeProvider
+    extends $FunctionalProvider<HistoryRange, HistoryRange, HistoryRange>
+    with $Provider<HistoryRange> {
+  /// The selected period as local calendar days; weeks start on Monday.
+  HistoryRangeProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'historyWindowStartProvider',
+        name: r'historyRangeProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$historyWindowStartHash();
+  String debugGetCreateSourceHash() => _$historyRangeHash();
 
   @$internal
   @override
-  $ProviderElement<DayWindow> $createElement($ProviderPointer pointer) =>
+  $ProviderElement<HistoryRange> $createElement($ProviderPointer pointer) =>
       $ProviderElement(pointer);
 
   @override
-  DayWindow create(Ref ref) {
-    return historyWindowStart(ref);
+  HistoryRange create(Ref ref) {
+    return historyRange(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(DayWindow value) {
+  Override overrideWithValue(HistoryRange value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<DayWindow>(value),
+      providerOverride: $SyncValueProvider<HistoryRange>(value),
     );
   }
 }
 
-String _$historyWindowStartHash() =>
-    r'fb640faa02dd90c8dd43bb5546e2762fa19e49a9';
+String _$historyRangeHash() => r'3663521a696b175e78af0e59099c2f5a36cfabc0';
 
-/// Every live entry in the loaded months, newest first.
+/// Every live entry in the selected period, newest first.
 
 @ProviderFor(historyEntries)
 final historyEntriesProvider = HistoryEntriesProvider._();
 
-/// Every live entry in the loaded months, newest first.
+/// Every live entry in the selected period, newest first.
 
 final class HistoryEntriesProvider
     extends
@@ -340,7 +373,7 @@ final class HistoryEntriesProvider
           Stream<List<TimeEntry>>
         >
     with $FutureModifier<List<TimeEntry>>, $StreamProvider<List<TimeEntry>> {
-  /// Every live entry in the loaded months, newest first.
+  /// Every live entry in the selected period, newest first.
   HistoryEntriesProvider._()
     : super(
         from: null,
@@ -367,7 +400,7 @@ final class HistoryEntriesProvider
   }
 }
 
-String _$historyEntriesHash() => r'78007d1ff55b77175ce6f27cf4290af377df69e5';
+String _$historyEntriesHash() => r'4b49a4aedb7718e73831c91116cc96b867cd9dd0';
 
 /// The entries the list should show: loaded, then filtered, then searched.
 ///
@@ -428,53 +461,55 @@ final class VisibleHistoryProvider
 
 String _$visibleHistoryHash() => r'98331dc8ef2b63c7931f0a7bf9d56a31edf697b8';
 
-/// The visible entries grouped into days, newest day first.
+/// The visible entries grouped by project, then activity, with sums.
 
-@ProviderFor(historyDays)
-final historyDaysProvider = HistoryDaysProvider._();
+@ProviderFor(historyProjectGroups)
+final historyProjectGroupsProvider = HistoryProjectGroupsProvider._();
 
-/// The visible entries grouped into days, newest day first.
+/// The visible entries grouped by project, then activity, with sums.
 
-final class HistoryDaysProvider
+final class HistoryProjectGroupsProvider
     extends
         $FunctionalProvider<
-          List<HistoryDay>,
-          List<HistoryDay>,
-          List<HistoryDay>
+          List<ProjectTotal>,
+          List<ProjectTotal>,
+          List<ProjectTotal>
         >
-    with $Provider<List<HistoryDay>> {
-  /// The visible entries grouped into days, newest day first.
-  HistoryDaysProvider._()
+    with $Provider<List<ProjectTotal>> {
+  /// The visible entries grouped by project, then activity, with sums.
+  HistoryProjectGroupsProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'historyDaysProvider',
+        name: r'historyProjectGroupsProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$historyDaysHash();
+  String debugGetCreateSourceHash() => _$historyProjectGroupsHash();
 
   @$internal
   @override
-  $ProviderElement<List<HistoryDay>> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
+  $ProviderElement<List<ProjectTotal>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
 
   @override
-  List<HistoryDay> create(Ref ref) {
-    return historyDays(ref);
+  List<ProjectTotal> create(Ref ref) {
+    return historyProjectGroups(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(List<HistoryDay> value) {
+  Override overrideWithValue(List<ProjectTotal> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<List<HistoryDay>>(value),
+      providerOverride: $SyncValueProvider<List<ProjectTotal>>(value),
     );
   }
 }
 
-String _$historyDaysHash() => r'ce119372406f62f42a959faed51ea23879e37a43';
+String _$historyProjectGroupsHash() =>
+    r'0c77fb0a96cbed88ac462e9b8c8f134c8b6bfebc';
