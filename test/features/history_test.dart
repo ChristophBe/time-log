@@ -105,7 +105,7 @@ void main() {
     await pumpHistory(tester, expand: false);
 
     expect(find.byKey(const ValueKey<String>('row-e1')), findsNothing);
-    expect(find.byIcon(Icons.expand_more), findsNWidgets(2));
+    expect(find.byIcon(Icons.expand_more_rounded), findsNWidgets(2));
     // Sums stay visible while collapsed.
     expect(find.text('2 h'), findsOneWidget);
   });
