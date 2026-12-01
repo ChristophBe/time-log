@@ -46,6 +46,7 @@ void main() {
   Future<WidgetHarness> pumpHistory(
     WidgetTester tester, {
     List<TimeEntry>? entries,
+    bool expand = true,
   }) async {
     final h = WidgetHarness(
       now: now,
@@ -55,6 +56,20 @@ void main() {
     when(() => h.writer.delete(any()))
         .thenAnswer((_) async => UndoToken('x', () async {}));
     await h.pump(tester, const HistoryScreen());
+    // Activity groups start collapsed; most tests want the rows.
+    if (expand) {
+      for (final header in find.byType(ExpansionTile).evaluate().toList()) {
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byWidget(header.widget),
+                matching: find.byType(Row),
+              )
+              .first,
+        );
+      }
+      await tester.pumpAndSettle();
+    }
     return h;
   }
 
@@ -86,25 +101,33 @@ void main() {
     expect(find.text('3 h'), findsNothing);
   });
 
-  testWidgets('an activity group collapses and expands', (tester) async {
-    await pumpHistory(tester);
+  testWidgets('activity groups start collapsed with a chevron', (tester) async {
+    await pumpHistory(tester, expand: false);
+
+    expect(find.byKey(const ValueKey<String>('row-e1')), findsNothing);
+    expect(find.byIcon(Icons.expand_more), findsNWidgets(2));
+    // Sums stay visible while collapsed.
+    expect(find.text('2 h'), findsOneWidget);
+  });
+
+  testWidgets('an activity group expands and collapses', (tester) async {
+    await pumpHistory(tester, expand: false);
     const row = ValueKey<String>('row-e1');
-    // The title, not the tile's centre: that lands on an entry row.
+    // The header, not the tile's centre: that lands on an entry row.
     final header = find
         .descendant(
           of: find.byKey(const Key('activity-group-null-a1')),
           matching: find.byType(Row),
         )
         .first;
+
+    await tester.tap(header);
+    await tester.pumpAndSettle();
     expect(find.byKey(row), findsOneWidget);
 
     await tester.tap(header);
     await tester.pumpAndSettle();
     expect(find.byKey(row), findsNothing);
-
-    await tester.tap(header);
-    await tester.pumpAndSettle();
-    expect(find.byKey(row), findsOneWidget);
   });
 
   testWidgets('a row shows its range, duration and note', (tester) async {
