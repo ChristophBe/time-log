@@ -232,7 +232,7 @@ class _GrandTotal extends StatelessWidget {
 }
 
 /// One activity inside a project: its sum, expanding to the entries.
-class _ActivityGroup extends ConsumerWidget {
+class _ActivityGroup extends ConsumerStatefulWidget {
   const _ActivityGroup({
     required this.total,
     required this.activity,
@@ -247,13 +247,33 @@ class _ActivityGroup extends ConsumerWidget {
   final void Function(TimeEntry) onDelete;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ActivityGroup> createState() => _ActivityGroupState();
+}
+
+class _ActivityGroupState extends ConsumerState<_ActivityGroup> {
+  late bool _open = widget.expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.total;
+    final activity = widget.activity;
     final colors = ActivityPalette.forSeed(
       activity?.colorSeed ?? 0,
       Theme.of(context).brightness,
     );
     return ExpansionTile(
-      initiallyExpanded: expanded,
+      initiallyExpanded: widget.expanded,
+      onExpansionChanged: (open) => setState(() => _open = open),
+      // Our own chevron rather than the tile's default, so it is always drawn
+      // and always in the same colour as the other secondary icons.
+      trailing: AnimatedRotation(
+        turns: _open ? 0.5 : 0,
+        duration: const Duration(milliseconds: 200),
+        child: Icon(
+          Icons.expand_more_rounded,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
       maintainState: false,
       shape: const Border(),
       collapsedShape: const Border(),
@@ -287,7 +307,7 @@ class _ActivityGroup extends ConsumerWidget {
             key: ValueKey<String>('row-${entry.id}'),
             entry: entry,
             activity: activity,
-            onDelete: () => onDelete(entry),
+            onDelete: () => widget.onDelete(entry),
           ),
       ],
     );
