@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:time_log/src/domain/models/activity.dart';
 import 'package:time_log/src/domain/models/time_entry.dart';
+import 'package:time_log/src/domain/presence/active_session.dart';
 import 'package:time_log/src/domain/timeline_writer.dart';
 import 'package:time_log/src/features/entry/entry_sheet.dart';
 import 'package:time_log/src/features/history/history_screen.dart';
@@ -72,6 +73,34 @@ void main() {
     }
     return h;
   }
+
+  testWidgets('shows the active total when the period has sessions', (
+    tester,
+  ) async {
+    final h = WidgetHarness(
+      now: now,
+      activities: activities,
+      entries: twoDays(),
+      sessions: <ActiveSession>[
+        sessionFor(
+          id: 's1',
+          start: DateTime.utc(2026, 3, 10, 8),
+          end: DateTime.utc(2026, 3, 10, 10, 30),
+        ),
+      ],
+    );
+    await h.pump(tester, const HistoryScreen());
+
+    expect(find.text('Active 2 h 30 min'), findsOneWidget);
+  });
+
+  testWidgets('leaves the active total out when there are no sessions', (
+    tester,
+  ) async {
+    await pumpHistory(tester);
+
+    expect(find.byKey(const Key('history-active-total')), findsNothing);
+  });
 
   testWidgets('entries are grouped by project and activity with sums', (
     tester,

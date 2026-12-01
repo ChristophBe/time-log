@@ -138,6 +138,8 @@ class WidgetHarness {
         .thenAnswer((_) => Stream<Map<String, Activity>>.value(activities));
     when(() => entryRepository.watchProjectsById())
         .thenAnswer((_) => Stream<Map<String, Project>>.value(projects));
+    when(() => sessionRepository.watchRange(any(), any()))
+        .thenAnswer((_) => Stream<List<ActiveSession>>.value(sessions));
     when(() => sessionRepository.readForBackup()).thenAnswer((_) async => []);
     when(() => sessionRepository.deleteAll()).thenAnswer((_) async {});
     await tester.binding.setSurfaceSize(surfaceSize);
