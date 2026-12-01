@@ -709,7 +709,7 @@ activity. Lazy-loads by month. Swipe a row to delete (with undo); long-press for
 - Continue window (§6.4) · long-run threshold.
 - **Export a date range** (built): a CSV of the entries between two dates, for a spreadsheet or an
   invoice. Columns `id, activity, project, note, start_local, end_local, start_utc, end_utc,
-  duration_minutes, tz`. Presets — this week, last week, this month, last month — plus a custom
+  duration_minutes, tz, day_start_local, day_end_local`. Presets — this week, last week, this month, last month — plus a custom
   range, and a count and total shown before you commit. Shared via the platform share sheet / save
   dialog.
 
@@ -732,6 +732,9 @@ activity. Lazy-loads by month. Swipe a row to delete (with undo); long-press for
   - **The file is written for machines**: `*_utc` in ISO 8601, `*_local` as `YYYY-MM-DD HH:MM`,
     RFC 4180 quoting, CRLF, and a UTF-8 BOM so Excel reads a non-ASCII activity name correctly.
     None of it follows the 12/24-hour display setting.
+  - **Every row carries its day's bounds.** `day_start_local` is the start of the day's first
+    slice and `day_end_local` the end of its last (empty while that slice is running), over all
+    projects whatever the filter. A day is the local date a slice starts on.
 
 - **Export everything** (P4): JSON at full fidelity — `schemaVersion`, projects, activities,
   entries (with their `projectId`), settings — which is the backup half of this and a different job
