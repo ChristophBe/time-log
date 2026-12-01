@@ -4,24 +4,45 @@ import '../../core/clock.dart';
 import '../../data/repositories/time_entry_repository.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/time_entry.dart';
-import '../../domain/timeline/day_window.dart';
+import '../../domain/timeline/project_totals.dart';
 import '../today/today_providers.dart';
 
 part 'history_providers.g.dart';
 
-/// How many months of history are loaded, counting the current one (SPEC §8.5).
-///
-/// Paging by month rather than by row: a month is the unit people think in, it
-/// is bounded (a few hundred entries at most), and the range query it needs
-/// already exists and is already tested. Searching and filtering then happen in
-/// Dart over what is loaded, which is why there is no second SQL query here.
-@riverpod
-class HistoryMonths extends _$HistoryMonths {
-  @override
-  int build() => 1;
+/// The span the totals cover (SPEC §8.5).
+enum HistoryPeriod { day, week, month }
 
-  void loadEarlier() => state = state + 1;
+@riverpod
+class HistoryPeriodUnit extends _$HistoryPeriodUnit {
+  @override
+  HistoryPeriod build() => HistoryPeriod.week;
+
+  // ignore: use_setters_to_change_properties
+  void set(HistoryPeriod value) => state = value;
 }
+
+/// How many periods back from the current one is shown; 0 is the current one.
+@riverpod
+class HistoryPeriodOffset extends _$HistoryPeriodOffset {
+  @override
+  int build() => 0;
+
+  void earlier() => state++;
+
+  void later() {
+    if (state > 0) state--;
+  }
+
+  void reset() => state = 0;
+}
+
+/// The instant range `[from, to)` of the selected period, plus a label's dates.
+typedef HistoryRange = ({
+  DateTime fromUtc,
+  DateTime toUtc,
+  DateTime firstDay,
+  DateTime lastDay,
+});
 
 /// Bumped when something asks History to start searching.
 ///
@@ -55,25 +76,44 @@ class HistoryActivityFilter extends _$HistoryActivityFilter {
   void set(String? activityId) => state = activityId;
 }
 
-/// The window the loaded months cover, oldest instant first.
+/// The selected period as local calendar days; weeks start on Monday.
 @riverpod
-DayWindow historyWindowStart(Ref ref) {
-  final months = ref.watch(historyMonthsProvider);
+HistoryRange historyRange(Ref ref) {
+  final period = ref.watch(historyPeriodUnitProvider);
+  final offset = ref.watch(historyPeriodOffsetProvider);
   final calculator = ref.watch(dayWindowsProvider);
   final today = ref.watch(appClockProvider).nowUtc().toLocal();
-  final first = DateTime(today.year, today.month - (months - 1));
-  return calculator.forDate(first.year, first.month, first.day);
+
+  final DateTime first;
+  final DateTime last;
+  switch (period) {
+    case HistoryPeriod.day:
+      first = DateTime(today.year, today.month, today.day - offset);
+      last = first;
+    case HistoryPeriod.week:
+      final monday = today.day - (today.weekday - DateTime.monday);
+      first = DateTime(today.year, today.month, monday - 7 * offset);
+      last = DateTime(first.year, first.month, first.day + 6);
+    case HistoryPeriod.month:
+      first = DateTime(today.year, today.month - offset);
+      last = DateTime(first.year, first.month + 1, 0);
+  }
+
+  return (
+    fromUtc: calculator.forDate(first.year, first.month, first.day).startUtc,
+    toUtc: calculator.forDate(last.year, last.month, last.day).endUtc,
+    firstDay: first,
+    lastDay: last,
+  );
 }
 
-/// Every live entry in the loaded months, newest first.
+/// Every live entry in the selected period, newest first.
 @riverpod
 Stream<List<TimeEntry>> historyEntries(Ref ref) {
-  final from = ref.watch(historyWindowStartProvider).startUtc;
-  final calculator = ref.watch(dayWindowsProvider);
-  final to = calculator.containing(ref.watch(appClockProvider).nowUtc()).endUtc;
+  final range = ref.watch(historyRangeProvider);
   return ref
       .watch(timeEntryRepositoryProvider)
-      .watchEntriesInRange(from, to)
+      .watchEntriesInRange(range.fromUtc, range.toUtc)
       .map((entries) => entries.reversed.toList());
 }
 
@@ -100,30 +140,14 @@ List<TimeEntry> visibleHistory(Ref ref) {
   }).toList();
 }
 
-/// The visible entries grouped into days, newest day first.
+/// The visible entries grouped by project, then activity, with sums.
 @riverpod
-List<HistoryDay> historyDays(Ref ref) {
-  final calculator = ref.watch(dayWindowsProvider);
-  final grouped = <DayWindow, List<TimeEntry>>{};
-
-  for (final entry in ref.watch(visibleHistoryProvider)) {
-    // Grouped by the day an entry *started*: one entry, one row, even when it
-    // crosses midnight. The calendar is where a crossing entry appears twice
-    // (SPEC §5.3); a list of what you did wants one line per thing you did.
-    final window = calculator.containing(entry.startUtc);
-    (grouped[window] ??= <TimeEntry>[]).add(entry);
-  }
-
-  return <HistoryDay>[
-    for (final day in grouped.keys)
-      HistoryDay(window: day, entries: grouped[day]!),
-  ];
-}
-
-/// One day's worth of history.
-class HistoryDay {
-  const HistoryDay({required this.window, required this.entries});
-
-  final DayWindow window;
-  final List<TimeEntry> entries;
+List<ProjectTotal> historyProjectGroups(Ref ref) {
+  final range = ref.watch(historyRangeProvider);
+  return computeProjectTotals(
+    entries: ref.watch(visibleHistoryProvider),
+    from: range.fromUtc,
+    to: range.toUtc,
+    now: ref.watch(appClockProvider).nowUtc(),
+  );
 }

@@ -58,17 +58,32 @@ void main() {
     return h;
   }
 
-  testWidgets('entries are grouped by day with that day\'s total', (
+  testWidgets('entries are grouped by project and activity with sums', (
     tester,
   ) async {
     await pumpHistory(tester);
 
-    expect(find.text('Wed, Mar 11, 2026'), findsOneWidget);
-    expect(find.text('Tue, Mar 10, 2026'), findsOneWidget);
-    // The 10th has two hour-long entries; the same function the day header
-    // uses produced this, so the two can never disagree.
+    // None of the sample entries has a project, so they share one group.
+    expect(find.byKey(const Key('project-header-null')), findsOneWidget);
+    expect(find.text('No project'), findsOneWidget);
+    // Project total 3 h; Writing specs 2 h, Email 1 h. The grand total repeats
+    // the project's 3 h.
+    expect(find.text('3 h'), findsNWidgets(2));
     expect(find.text('2 h'), findsOneWidget);
-    expect(find.text('1 h'), findsOneWidget);
+    expect(find.text('1 h'), findsWidgets);
+    expect(find.byKey(const Key('activity-group-null-a1')), findsOneWidget);
+    expect(find.byKey(const Key('activity-group-null-a2')), findsOneWidget);
+  });
+
+  testWidgets('switching to day shows only today\'s entries', (tester) async {
+    await pumpHistory(tester);
+
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('history-grand-total')), findsOneWidget);
+    expect(find.text('1 h'), findsWidgets);
+    expect(find.text('3 h'), findsNothing);
   });
 
   testWidgets('a row shows its range, duration and note', (tester) async {
@@ -90,13 +105,13 @@ void main() {
     // Scoped to the rows: the filter chips carry the same names.
     await tester.enterText(find.byKey(const Key('history-search')), 'chapter');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'Writing specs'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'Email'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('row-e1')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('row-e2')), findsNothing);
 
     await tester.enterText(find.byKey(const Key('history-search')), 'email');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'Email'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'Writing specs'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('row-e2')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('row-e1')), findsNothing);
   });
 
   testWidgets('a search that matches nothing says so', (tester) async {
@@ -114,9 +129,9 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Email'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(ListTile, 'Email'), findsWidgets);
+    expect(find.byKey(const ValueKey<String>('row-e2')), findsWidgets);
     expect(
-      find.widgetWithText(ListTile, 'Writing specs'),
+      find.byKey(const ValueKey<String>('row-e1')),
       findsNothing,
       reason: 'filtered out',
     );
@@ -131,7 +146,7 @@ void main() {
   testWidgets('tapping a row opens its entry sheet', (tester) async {
     await pumpHistory(tester);
 
-    await tester.tap(find.widgetWithText(ListTile, 'Email'));
+    await tester.tap(find.byKey(const ValueKey<String>('row-e2')));
     await tester.pumpAndSettle();
 
     expect(find.byType(EntrySheet), findsOneWidget);
@@ -154,7 +169,7 @@ void main() {
     final h = await pumpHistory(tester);
 
     await tester.drag(
-      find.widgetWithText(ListTile, 'Email'),
+      find.byKey(const ValueKey<String>('row-e2')),
       const Offset(-500, 0),
     );
     await tester.pumpAndSettle();
@@ -162,14 +177,14 @@ void main() {
     verify(() => h.writer.delete('e2')).called(1);
   });
 
-  testWidgets('earlier months load on request', (tester) async {
+  testWidgets('stepping back asks the database for the earlier period', (
+    tester,
+  ) async {
     final h = await pumpHistory(tester);
 
-    await tester.tap(find.text('Load earlier months'));
+    await tester.tap(find.byTooltip('Earlier'));
     await tester.pumpAndSettle();
 
-    // A wider window is asked of the database, which is what paging by month
-    // means here (SPEC §8.5).
     verify(() => h.entryRepository.watchEntriesInRange(any(), any()))
         .called(greaterThan(1));
   });
