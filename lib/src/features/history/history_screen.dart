@@ -49,6 +49,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final groups = ref.watch(historyProjectGroupsProvider);
     final projects =
         ref.watch(projectsByIdProvider).value ?? const <String, Project>{};
+    final active = ref.watch(historyActiveTotalProvider).value;
     final grandTotal = groups.fold<Duration>(
       Duration.zero,
       (sum, g) => sum + g.total,
@@ -84,7 +85,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   onSelected: (id) =>
                       ref.read(historyActivityFilterProvider.notifier).set(id),
                 ),
-              if (groups.isNotEmpty) _GrandTotal(total: grandTotal),
+              if (groups.isNotEmpty || active != null)
+                _GrandTotal(total: grandTotal, active: active),
               Expanded(
                 child: groups.isEmpty
                     ? const _NothingFound()
@@ -208,9 +210,12 @@ class _PeriodBar extends ConsumerWidget {
 }
 
 class _GrandTotal extends StatelessWidget {
-  const _GrandTotal({required this.total});
+  const _GrandTotal({required this.total, required this.active});
 
   final Duration total;
+
+  /// Time at the computer (SPEC §9.9); null when none was recorded.
+  final Duration? active;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -220,6 +225,17 @@ class _GrandTotal extends StatelessWidget {
         Expanded(
           child: Text('Total', style: Theme.of(context).textTheme.titleSmall),
         ),
+        if (active != null) ...<Widget>[
+          Text(
+            'Active ${formatDuration(active!)}',
+            key: const Key('history-active-total'),
+            style: AppType.numeric(
+              Theme.of(context).textTheme.labelMedium,
+            )?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            semanticsLabel: 'Active ${formatDurationVerbose(active!)}',
+          ),
+          const SizedBox(width: Insets.md),
+        ],
         Text(
           formatDuration(total),
           key: const Key('history-grand-total'),

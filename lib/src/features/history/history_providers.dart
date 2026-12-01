@@ -4,6 +4,8 @@ import '../../core/clock.dart';
 import '../../data/repositories/time_entry_repository.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/time_entry.dart';
+import '../../data/repositories/active_session_repository.dart';
+import '../../domain/presence/active_session.dart';
 import '../../domain/timeline/project_totals.dart';
 import '../today/today_providers.dart';
 
@@ -150,4 +152,25 @@ List<ProjectTotal> historyProjectGroups(Ref ref) {
     to: range.toUtc,
     now: ref.watch(appClockProvider).nowUtc(),
   );
+}
+
+/// The selected period's active total (SPEC §9.9), or null when it has no
+/// sessions, so the screen can leave it out like the Today header does.
+@riverpod
+Stream<Duration?> historyActiveTotal(Ref ref) {
+  final range = ref.watch(historyRangeProvider);
+  final now = ref.watch(appClockProvider).nowUtc();
+  return ref
+      .watch(activeSessionRepositoryProvider)
+      .watchRange(range.fromUtc, range.toUtc)
+      .map(
+        (sessions) => sessions.isEmpty
+            ? null
+            : computeActiveTotal(
+                sessions: sessions,
+                from: range.fromUtc,
+                to: range.toUtc,
+                now: now,
+              ),
+      );
 }

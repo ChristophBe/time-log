@@ -513,3 +513,46 @@ final class HistoryProjectGroupsProvider
 
 String _$historyProjectGroupsHash() =>
     r'0c77fb0a96cbed88ac462e9b8c8f134c8b6bfebc';
+
+/// The selected period's active total (SPEC §9.9), or null when it has no
+/// sessions, so the screen can leave it out like the Today header does.
+
+@ProviderFor(historyActiveTotal)
+final historyActiveTotalProvider = HistoryActiveTotalProvider._();
+
+/// The selected period's active total (SPEC §9.9), or null when it has no
+/// sessions, so the screen can leave it out like the Today header does.
+
+final class HistoryActiveTotalProvider
+    extends
+        $FunctionalProvider<AsyncValue<Duration?>, Duration?, Stream<Duration?>>
+    with $FutureModifier<Duration?>, $StreamProvider<Duration?> {
+  /// The selected period's active total (SPEC §9.9), or null when it has no
+  /// sessions, so the screen can leave it out like the Today header does.
+  HistoryActiveTotalProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'historyActiveTotalProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$historyActiveTotalHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<Duration?> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<Duration?> create(Ref ref) {
+    return historyActiveTotal(ref);
+  }
+}
+
+String _$historyActiveTotalHash() =>
+    r'34be7d1187bb36a72fc16bd1825416d5aca5f932';
