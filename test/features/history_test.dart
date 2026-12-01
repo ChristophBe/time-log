@@ -86,6 +86,27 @@ void main() {
     expect(find.text('3 h'), findsNothing);
   });
 
+  testWidgets('an activity group collapses and expands', (tester) async {
+    await pumpHistory(tester);
+    const row = ValueKey<String>('row-e1');
+    // The title, not the tile's centre: that lands on an entry row.
+    final header = find
+        .descendant(
+          of: find.byKey(const Key('activity-group-null-a1')),
+          matching: find.byType(Row),
+        )
+        .first;
+    expect(find.byKey(row), findsOneWidget);
+
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+    expect(find.byKey(row), findsNothing);
+
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+    expect(find.byKey(row), findsOneWidget);
+  });
+
   testWidgets('a row shows its range, duration and note', (tester) async {
     await pumpHistory(tester);
 

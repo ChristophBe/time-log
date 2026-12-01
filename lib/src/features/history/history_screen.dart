@@ -249,6 +249,7 @@ class _ActivityGroup extends ConsumerWidget {
     );
     return ExpansionTile(
       initiallyExpanded: true,
+      maintainState: false,
       shape: const Border(),
       collapsedShape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: Insets.lg),
@@ -257,15 +258,23 @@ class _ActivityGroup extends ConsumerWidget {
         height: Metrics.colorDot,
         decoration: BoxDecoration(color: colors.edge, shape: BoxShape.circle),
       ),
-      title: Text(
-        activity?.name ?? 'Activity',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Text(
-        formatDuration(total.total),
-        style: AppType.numeric(Theme.of(context).textTheme.labelLarge),
-        semanticsLabel: formatDurationVerbose(total.total),
+      // The sum sits in the title so the tile keeps its expand chevron, which
+      // is what tells you the group collapses.
+      title: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              activity?.name ?? 'Activity',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Text(
+            formatDuration(total.total),
+            style: AppType.numeric(Theme.of(context).textTheme.labelLarge),
+            semanticsLabel: formatDurationVerbose(total.total),
+          ),
+        ],
       ),
       children: <Widget>[
         for (final entry in total.entries)
